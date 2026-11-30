@@ -77,6 +77,10 @@ type DatabaseProduct = {
   is_new: boolean;
 };
 
+// اختبار مؤقت: لما تكون true الموقع بيتجاهل الداتابيز ويعرض المنتجات التجريبية.
+// بعد الاختبار غيّرها لـ false.
+const SKIP_DB = true;
+
 let pool: Pool | undefined;
 
 export function getShopPool() {
@@ -85,21 +89,24 @@ export function getShopPool() {
     throw new Error("DATABASE_URL is required for shop administration.");
   }
 
-  pool ??= new Pool({
-    connectionString,
-    max: 5,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 5_000,
-    ssl:
-      process.env.NODE_ENV === "production"
-        ? { rejectUnauthorized: true }
-        : undefined,
-  });
+  if (!pool) {
+    pool = new Pool({
+      connectionString,
+      max: 5,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+      ssl:
+        process.env.NODE_ENV === "production"
+          ? { rejectUnauthorized: true }
+          : undefined,
+    });
+    pool.on("error", (err) => console.error("pg pool error:", err));
+  }
   return pool;
 }
 
 export async function getProducts(): Promise<ShopProduct[]> {
-  if (!process.env.DATABASE_URL) return demoProducts;
+  if (SKIP_DB || !process.env.DATABASE_URL) return demoProducts;
 
   try {
     const result = await getShopPool().query<DatabaseProduct>(
