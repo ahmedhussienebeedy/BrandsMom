@@ -101,20 +101,25 @@ export function getShopPool() {
 export async function getProducts(): Promise<ShopProduct[]> {
   if (!process.env.DATABASE_URL) return demoProducts;
 
-  const result = await getShopPool().query<DatabaseProduct>(
-    `SELECT id, name, category, price::text, image_url, is_new
-     FROM shop_products
-     WHERE is_active = TRUE
-     ORDER BY created_at DESC`,
-  );
-  return result.rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    category: row.category,
-    price: Number(row.price),
-    imageUrl: row.image_url,
-    isNew: row.is_new,
-  }));
+  try {
+    const result = await getShopPool().query<DatabaseProduct>(
+      `SELECT id, name, category, price::text, image_url, is_new
+       FROM shop_products
+       WHERE is_active = TRUE
+       ORDER BY created_at DESC`,
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      category: row.category,
+      price: Number(row.price),
+      imageUrl: row.image_url,
+      isNew: row.is_new,
+    }));
+  } catch (error) {
+    console.error("getProducts failed:", error);
+    return demoProducts; // الموقع يفضل شغال لحد ما نحل المشكلة
+  }
 }
 
 export async function createProduct(product: Omit<ShopProduct, "id">) {
