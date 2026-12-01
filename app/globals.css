@@ -1280,6 +1280,12 @@ h2 em {
   font-size: 10px;
 }
 
+.upload-hint {
+  margin-top: -7px;
+  color: #9b9086;
+  font-size: 10px;
+}
+
 .upload-progress,
 .upload-error {
   margin: -4px 0 0;

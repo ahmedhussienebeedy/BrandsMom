@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import {
   createExpenseAction,
-  createProductAction,
   deleteExpenseAction,
   deleteProductAction,
   logoutAction,
@@ -11,7 +10,7 @@ import {
   updateOrderStatusAction,
 } from "./actions";
 import LoginForm from "./login-form";
-import ProductImageUpload from "./product-image-upload";
+import ProductForm from "./product-form";
 import BrandLogo from "@/src/components/brand-logo";
 import {
   getAdminSession,
@@ -320,38 +319,7 @@ async function AdminContent({ searchParams }: AdminPageProps) {
               <span className="panel-flower">✿</span>
             </div>
             <h2>ضيفي حاجة حلوة</h2>
-            <form action={createProductAction} className="product-form">
-              <label>
-                اسم المنتج
-                <input autoComplete="off" maxLength={100} name="name" placeholder="مثال: فستان يومك الحلو" required />
-              </label>
-              <div className="admin-form-row">
-                <label>
-                  القسم
-                  <select defaultValue="نساء" name="category">
-                    <option value="نساء">نساء</option>
-                    <option value="أطفال">أطفال</option>
-                    <option value="فساتين">فساتين</option>
-                  </select>
-                </label>
-                <label>
-                  السعر بالجنيه
-                  <input min="1" name="price" placeholder="850" required step="1" type="number" />
-                </label>
-              </div>
-              <label>
-                تكلفة الشراء بالجنيه
-                <input min="0" name="costPrice" placeholder="500" required step="0.01" type="number" />
-              </label>
-              <ProductImageUpload />
-              <label className="checkbox-label">
-                <input name="isNew" type="checkbox" />
-                علّمي المنتج كـ &quot;وصل حديثاً&quot;
-              </label>
-              <button className="admin-submit" type="submit">
-                إضافة المنتج <span aria-hidden="true">←</span>
-              </button>
-            </form>
+            <ProductForm />
           </section>
 
           <section className="admin-panel inventory-panel">

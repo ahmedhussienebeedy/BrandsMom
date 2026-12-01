@@ -4,6 +4,10 @@ import Image from "next/image";
 import { upload } from "@vercel/blob/client";
 import { useState, type ChangeEvent } from "react";
 
+type ProductImageUploadProps = {
+  onImageUploaded: (url: string) => void;
+};
+
 const imageTypes = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -11,7 +15,9 @@ const imageTypes = {
   "image/avif": "avif",
 } as const;
 
-export default function ProductImageUpload() {
+export default function ProductImageUpload({
+  onImageUploaded,
+}: ProductImageUploadProps) {
   const [imageUrl, setImageUrl] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -35,6 +41,7 @@ export default function ProductImageUpload() {
 
     setError("");
     setImageUrl("");
+    onImageUploaded("");
     setProgress(0);
 
     try {
@@ -49,27 +56,26 @@ export default function ProductImageUpload() {
         },
       );
       setImageUrl(blob.url);
+      onImageUploaded(blob.url);
       setProgress(null);
     } catch (uploadError) {
       setProgress(null);
-      setError(
-        uploadError instanceof Error
-          ? uploadError.message
-          : "تعذر رفع الصورة. حاولي مرة تانية.",
-      );
+      console.error("Could not upload product image.", uploadError);
+      setError("تعذر رفع الصورة. تأكدي من إعداد التخزين وحاولي مرة تانية.");
     }
   }
 
   return (
     <div className="product-image-upload">
       <label>
-        اختاري صورة من جهازك (حتى 5 ميجابايت)
+        صورة المنتج (حتى 5 ميجابايت)
         <input
           accept="image/jpeg,image/png,image/webp,image/avif"
           onChange={handleFileChange}
           type="file"
         />
       </label>
+      <span className="upload-hint">JPG أو PNG أو WebP أو AVIF</span>
       {progress !== null && (
         <p aria-live="polite" className="upload-progress" role="status">
           جاري رفع الصورة... {Math.round(progress)}٪
@@ -79,22 +85,9 @@ export default function ProductImageUpload() {
       {imageUrl && (
         <div className="uploaded-image-preview">
           <Image alt="معاينة صورة المنتج" height={100} src={imageUrl} unoptimized width={80} />
-          <span>الصورة اترفعت وجاهزة ♡</span>
+          <span>الصورة اترفعت وجاهزة ♡ اختاري صورة تانية لتغييرها.</span>
         </div>
       )}
-      <label>
-        أو حطي رابط صورة
-        <input
-          autoComplete="url"
-          maxLength={2048}
-          name="imageUrl"
-          onChange={(event) => setImageUrl(event.target.value)}
-          placeholder="https://..."
-          required
-          type="url"
-          value={imageUrl}
-        />
-      </label>
     </div>
   );
 }
