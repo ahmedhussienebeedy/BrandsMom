@@ -12,7 +12,12 @@ import {
   secureOriginMatches,
   verifyAdminCredentials,
 } from "@/src/lib/admin-auth";
-import { createProduct, deleteProduct } from "@/src/lib/shop-data";
+import {
+  createProduct,
+  deleteProduct,
+  orderStatuses,
+  updateShopOrderStatus,
+} from "@/src/lib/shop-data";
 
 type LoginState = { error?: string };
 
@@ -139,6 +144,21 @@ export async function deleteProductAction(formData: FormData) {
   const id = z.uuid().parse(formData.get("id"));
   await deleteProduct(id);
   revalidatePath("/");
+  revalidatePath("/admin");
+}
+
+export async function updateOrderStatusAction(formData: FormData) {
+  if (!(await validateSameOrigin())) {
+    throw new Error("Invalid request origin.");
+  }
+  if (!(await getAdminSession())) redirect("/admin");
+
+  const id = z.uuid().parse(formData.get("id"));
+  const status = z.enum(orderStatuses).parse(formData.get("status"));
+  const updatedCount = await updateShopOrderStatus(id, status);
+  if (updatedCount === 0) {
+    throw new Error("Order not found.");
+  }
   revalidatePath("/admin");
 }
 

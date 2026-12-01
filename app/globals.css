@@ -1291,6 +1291,166 @@ h2 em {
   text-align: center;
 }
 
+.orders-panel {
+  margin-top: 22px;
+}
+
+.orders-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.order-card {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #f0e8e2;
+  background: #fffdfa;
+}
+
+.order-card-heading,
+.order-card-heading > div,
+.order-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.order-card-heading > div {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.order-card-heading strong {
+  font-size: 12px;
+}
+
+.order-card-heading time {
+  color: #9b9086;
+  font-size: 10px;
+}
+
+.order-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 8px;
+  background: #f7eaf0;
+  color: #9e0757;
+  font-size: 10px;
+}
+
+.status-confirmed,
+.status-preparing {
+  background: #f3efe0;
+  color: #776328;
+}
+
+.status-shipped {
+  background: #e9f0f7;
+  color: #466c92;
+}
+
+.status-delivered {
+  background: #edf3eb;
+  color: #4e6f4f;
+}
+
+.status-cancelled {
+  background: #f7e9e7;
+  color: #a4453c;
+}
+
+.order-customer {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+  color: #74695f;
+  font-size: 11px;
+}
+
+.order-customer strong {
+  color: #433c35;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.order-customer a {
+  width: fit-content;
+  color: #9e0757;
+  direction: ltr;
+}
+
+.order-items {
+  display: grid;
+  gap: 6px;
+  margin: 13px 0;
+  padding: 11px 0;
+  border-block: 1px solid #f0ebe4;
+  list-style: none;
+}
+
+.order-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #74695f;
+  font-size: 10px;
+}
+
+.order-items li span:last-child {
+  flex: 0 0 auto;
+  color: #60544b;
+}
+
+.order-card-footer {
+  flex-wrap: wrap;
+}
+
+.order-card-footer > strong {
+  color: #6b5b51;
+  font-size: 11px;
+}
+
+.order-status-form {
+  display: flex;
+  gap: 6px;
+}
+
+.order-status-form select,
+.order-status-form button {
+  min-height: 32px;
+  border: 1px solid #e6ded6;
+  background: #fffefa;
+  color: #645a52;
+  font-size: 10px;
+}
+
+.order-status-form select {
+  max-width: 155px;
+  padding: 0 7px;
+}
+
+.order-status-form button {
+  padding: 0 8px;
+  border-color: #c20a69;
+  background: #c20a69;
+  color: white;
+  cursor: pointer;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 .admin-setup-notice {
   text-align: center;
 }
@@ -1709,6 +1869,14 @@ h2 em {
   .dashboard-columns {
     grid-template-columns: 1fr;
     gap: 14px;
+  }
+
+  .orders-panel {
+    margin-top: 14px;
+  }
+
+  .orders-list {
+    grid-template-columns: 1fr;
   }
 
   .admin-panel {

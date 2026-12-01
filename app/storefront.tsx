@@ -73,35 +73,6 @@ export default function Storefront({ products }: { products: ShopProduct[] }) {
     );
   }
 
-  function sendOrder(formData: FormData) {
-    const customerName = String(formData.get("customerName") ?? "").trim();
-    const customerPhone = String(formData.get("customerPhone") ?? "").trim();
-    const address = String(formData.get("address") ?? "").trim();
-    if (!customerName || !customerPhone || !address || cart.length === 0) return;
-
-    const items = cart
-      .map(
-        ({ product, quantity }) =>
-          `• ${product.name} × ${quantity} — ${money(product.price * quantity)}`,
-      )
-      .join("\n");
-    const message = [
-      "مرحباً، أود تأكيد طلبي من أم البراندات Brands Mom:",
-      "",
-      items,
-      "",
-      `الإجمالي: ${money(total)}`,
-      `الاسم: ${customerName}`,
-      `رقم الهاتف: ${customerPhone}`,
-      `العنوان: ${address}`,
-    ].join("\n");
-    window.open(
-      `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
-  }
-
   return (
     <main>
       <div className="announcement">
@@ -335,7 +306,20 @@ export default function Storefront({ products }: { products: ShopProduct[] }) {
                     </div>
                   ))}
                 </div>
-                <form action={sendOrder} className="checkout-form">
+                <form
+                  action="/api/orders"
+                  className="checkout-form"
+                  method="post"
+                  target="_blank"
+                >
+                  {cart.map(({ product, quantity }) => (
+                    <input
+                      key={product.id}
+                      name="items"
+                      type="hidden"
+                      value={`${product.id}:${quantity}`}
+                    />
+                  ))}
                   <div className="cart-total"><span>الإجمالي</span><strong>{money(total)}</strong></div>
                   <label>الاسم<input autoComplete="name" name="customerName" placeholder="اسمك" required /></label>
                   <label>رقم الموبايل<input autoComplete="tel" inputMode="tel" name="customerPhone" placeholder="01XXXXXXXXX" required /></label>

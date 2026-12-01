@@ -2,23 +2,27 @@
 
 Arabic RTL storefront for women's and children's clothing, built with Next.js App
 Router. The storefront includes a searchable catalog, category filters, a cart,
-and WhatsApp order handoff. The owner dashboard at `/admin` can add and
-deactivate products.
+and WhatsApp order handoff. Orders are saved in PostgreSQL before opening
+WhatsApp. The owner dashboard at `/admin` can manage products and view/update
+the latest 100 order statuses.
 
 ## Local setup
 
 1. Use Node.js supported by the installed Next.js version and PostgreSQL 15+.
-2. Copy `.env.example` to `.env.local`, then set `DATABASE_URL`, the admin email,
-   an admin password hash, and a random `AUTH_SECRET`. The WhatsApp number is
-   public and can be changed through `NEXT_PUBLIC_WHATSAPP_NUMBER`.
-3. Generate a password hash without saving a plaintext password:
+2. Copy `.env.example` to `.env.local`, then set `DATABASE_URL`, `ADMIN_EMAIL`,
+   `ADMIN_PASSWORD_HASH`, and a random `AUTH_SECRET`. Configure the same
+   variables in Vercel Project Settings → Environment Variables, then redeploy.
+   The WhatsApp number is public and can be changed through
+   `NEXT_PUBLIC_WHATSAPP_NUMBER`.
+3. Generate a password hash without printing or saving the plaintext password:
 
    ```sh
-   ADMIN_PASSWORD='your-unique-password' node -e 'const { randomBytes, scryptSync } = require("node:crypto"); const salt = randomBytes(16).toString("base64url"); process.stdout.write(`scrypt$${salt}$${scryptSync(process.env.ADMIN_PASSWORD, salt, 64).toString("base64url")}\n`)' 
+   node make-hash.mjs
    ```
 
-   Copy the output into `ADMIN_PASSWORD_HASH`. Avoid saving the password in shell
-   history or source control.
+   The password prompt is hidden. Copy the `ADMIN_PASSWORD_HASH=...` output to
+   your local `.env.local` and Vercel's Environment Variables. Keep the password
+   itself in a password manager.
 4. Apply the database schema:
 
    ```sh
@@ -33,7 +37,10 @@ deactivate products.
 When `DATABASE_URL` is not set, the storefront uses its sample catalog; admin
 sign-in and product changes stay disabled until the database and owner settings
 are configured. Product image URLs must use HTTPS. The checkout builds a
-pre-filled order and opens WhatsApp; customers send it from WhatsApp to confirm.
+pre-filled order, saves a snapshot of the products and prices to PostgreSQL, and
+opens WhatsApp; customers send it from WhatsApp to confirm. Orders start as
+`awaiting_confirmation` because opening WhatsApp does not prove that the customer
+sent the message.
 
 ## Security notes
 
@@ -44,6 +51,8 @@ pre-filled order and opens WhatsApp; customers send it from WhatsApp to confirm.
   connections and keep `.env.local` out of source control.
 - Product writes use validated server actions and parameterized SQL. The owner
   dashboard does not expose database credentials to the browser.
+- Orders are created server-side with the current database prices and a product
+  snapshot, so edited client-side prices are never trusted.
 - Configure trusted proxy headers and HTTPS at deployment. The WhatsApp checkout
   is an order handoff, not a payment processor or a stored order record.
 

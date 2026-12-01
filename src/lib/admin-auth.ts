@@ -20,14 +20,26 @@ function getSecret() {
   return secret;
 }
 
+export function getMissingAdminSettings() {
+  const missing: string[] = [];
+
+  if (!process.env.DATABASE_URL) missing.push("DATABASE_URL");
+  if (!process.env.ADMIN_EMAIL?.trim()) missing.push("ADMIN_EMAIL");
+  if (!process.env.ADMIN_PASSWORD_HASH?.trim()) {
+    missing.push("ADMIN_PASSWORD_HASH");
+  }
+  if (
+    !process.env.AUTH_SECRET ||
+    Buffer.byteLength(process.env.AUTH_SECRET) < 32
+  ) {
+    missing.push("AUTH_SECRET (32 بايت على الأقل)");
+  }
+
+  return missing;
+}
+
 export function isAdminConfigured() {
-  return Boolean(
-    process.env.DATABASE_URL &&
-      process.env.ADMIN_EMAIL &&
-      process.env.ADMIN_PASSWORD_HASH &&
-      process.env.AUTH_SECRET &&
-      Buffer.byteLength(process.env.AUTH_SECRET) >= 32,
-  );
+  return getMissingAdminSettings().length === 0;
 }
 
 export function verifyAdminCredentials(email: string, password: string) {

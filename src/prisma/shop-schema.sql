@@ -18,3 +18,29 @@ CREATE TABLE IF NOT EXISTS admin_login_attempts (
   window_started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   blocked_until TIMESTAMPTZ
 );
+
+CREATE TABLE IF NOT EXISTS shop_orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_name VARCHAR(100) NOT NULL,
+  customer_phone VARCHAR(24) NOT NULL,
+  address VARCHAR(500) NOT NULL,
+  total NUMERIC(12, 2) NOT NULL CHECK (total > 0),
+  status VARCHAR(32) NOT NULL DEFAULT 'awaiting_confirmation'
+    CHECK (status IN (
+      'awaiting_confirmation',
+      'confirmed',
+      'preparing',
+      'shipped',
+      'delivered',
+      'cancelled'
+    )),
+  items JSONB NOT NULL CHECK (jsonb_typeof(items) = 'array'),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS shop_orders_created_at_idx
+  ON shop_orders (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS shop_orders_status_created_idx
+  ON shop_orders (status, created_at DESC);

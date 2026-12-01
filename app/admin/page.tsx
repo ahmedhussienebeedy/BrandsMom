@@ -1,12 +1,25 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { createProductAction, deleteProductAction, logoutAction } from "./actions";
+import {
+  createProductAction,
+  deleteProductAction,
+  logoutAction,
+  updateOrderStatusAction,
+} from "./actions";
 import LoginForm from "./login-form";
 import BrandLogo from "@/src/components/brand-logo";
-import { getAdminSession, isAdminConfigured } from "@/src/lib/admin-auth";
 import {
+  getAdminSession,
+  getMissingAdminSettings,
+  isAdminConfigured,
+} from "@/src/lib/admin-auth";
+import {
+  getDashboardOrders,
   getAdminDashboardProducts,
+  orderStatuses,
+  type OrderStatus,
+  type ShopOrder,
   type ShopProduct,
 } from "@/src/lib/shop-data";
 
@@ -22,18 +35,20 @@ function price(value: number) {
   }).format(value);
 }
 
-function SetupNotice() {
+function SetupNotice({ missingSettings }: { missingSettings: string[] }) {
   return (
     <div className="admin-setup-notice" role="status">
       <span>✿</span>
       <h2>لوحة الإدارة لسه محتاجة إعداد</h2>
       <p>
-        أضيفي إعدادات PostgreSQL وبيانات حساب المالك ومفتاح الجلسة في ملف
-        <code> .env.local </code>
-        ثم شغّلي ملف
-        <code> src/prisma/shop-schema.sql </code>
-        على قاعدة البيانات.
+        الإعدادات الناقصة في ملف <code>.env.local</code>:
       </p>
+      <ul>
+        {missingSettings.map((setting) => (
+          <li key={setting}><code>{setting}</code></li>
+        ))}
+      </ul>
+      <p>بعد إضافتها، أعيدي تشغيل سيرفر الموقع وافتحي صفحة الإدارة مرة أخرى.</p>
       <Link href="/">ارجعي للمتجر</Link>
     </div>
   );
@@ -60,6 +75,74 @@ function ProductRow({ product }: { product: ShopProduct }) {
   );
 }
 
+const orderStatusLabels: Record<OrderStatus, string> = {
+  awaiting_confirmation: "بانتظار تأكيد واتساب",
+  confirmed: "تم التأكيد",
+  preparing: "قيد التجهيز",
+  shipped: "تم الشحن",
+  delivered: "تم التسليم",
+  cancelled: "ملغي",
+};
+
+function OrderCard({ order }: { order: ShopOrder }) {
+  const orderCode = order.id.replaceAll("-", "").slice(0, 8).toUpperCase();
+  const createdAt = new Intl.DateTimeFormat("ar-EG", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Africa/Cairo",
+  }).format(order.createdAt);
+
+  return (
+    <article className="order-card">
+      <div className="order-card-heading">
+        <div>
+          <strong>طلب #{orderCode}</strong>
+          <time dateTime={order.createdAt.toISOString()}>{createdAt}</time>
+        </div>
+        <span className={`order-status status-${order.status}`}>
+          {orderStatusLabels[order.status]}
+        </span>
+      </div>
+      <div className="order-customer">
+        <strong>{order.customerName}</strong>
+        <a
+          href={`https://wa.me/${order.customerPhone.replace(/\D/g, "")}`}
+          rel="noreferrer"
+          target="_blank"
+        >
+          {order.customerPhone}
+        </a>
+        <span>{order.address}</span>
+      </div>
+      <ul className="order-items">
+        {order.items.map((item) => (
+          <li key={item.productId}>
+            <span>{item.name} × {item.quantity}</span>
+            <span>{price(item.lineTotal)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="order-card-footer">
+        <strong>الإجمالي: {price(order.total)}</strong>
+        <form action={updateOrderStatusAction} className="order-status-form">
+          <input name="id" type="hidden" value={order.id} />
+          <label>
+            <span className="sr-only">حالة الطلب #{orderCode}</span>
+            <select defaultValue={order.status} name="status">
+              {orderStatuses.map((status) => (
+                <option key={status} value={status}>
+                  {orderStatusLabels[status]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit">حفظ الحالة</button>
+        </form>
+      </div>
+    </article>
+  );
+}
+
 export default function AdminPage({ searchParams }: AdminPageProps) {
   return (
     <main className="admin-shell">
@@ -76,15 +159,16 @@ async function AdminContent({ searchParams }: AdminPageProps) {
   const configured = isAdminConfigured();
 
   if (!configured) {
-    return <SetupNotice />;
+    return <SetupNotice missingSettings={getMissingAdminSettings()} />;
   }
 
   if (!session) {
     return <LoginForm />;
   }
 
-  const [products, params] = await Promise.all([
+  const [products, orders, params] = await Promise.all([
     getAdminDashboardProducts(),
+    getDashboardOrders(),
     searchParams,
   ]);
   return (
@@ -93,7 +177,7 @@ async function AdminContent({ searchParams }: AdminPageProps) {
           <div>
             <span className="eyebrow">أهلاً بيكي في مكانك</span>
             <h1>لوحة <em>الإدارة</em></h1>
-            <p>ضيفي منتجات جديدة أو رتّبي الموجود في متجرك.</p>
+            <p>ضيفي منتجات جديدة، تابعي الطلبات، وحدّثي حالتها.</p>
             <p className="admin-session-email">{session.email}</p>
           </div>
           <form action={logoutAction}>
@@ -166,8 +250,26 @@ async function AdminContent({ searchParams }: AdminPageProps) {
             )}
           </section>
         </div>
+        <section className="admin-panel orders-panel">
+          <div className="inventory-heading">
+            <div>
+              <span className="eyebrow">طلبات العملاء</span>
+              <h2>الطلبات <span>({orders.length})</span></h2>
+            </div>
+            <span className="inventory-mark">♡</span>
+          </div>
+          {orders.length ? (
+            <div className="orders-list">
+              {orders.map((order) => <OrderCard key={order.id} order={order} />)}
+            </div>
+          ) : (
+            <div className="admin-empty">
+              لسه مفيش طلبات. الطلبات الجديدة هتظهر هنا بعد إرسالها من المتجر.
+            </div>
+          )}
+        </section>
         <p className="dashboard-security-note">
-          دخول الإدارة محمي بجلسة آمنة، وبيانات الدخول لا تُرسل للمتصفح.
+          دخول الإدارة محمي بجلسة آمنة. الطلبات بتتحفظ هنا قبل فتح واتساب.
         </p>
       </section>
   );

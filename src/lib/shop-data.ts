@@ -11,6 +11,37 @@ export type ShopProduct = {
   isNew: boolean;
 };
 
+export const orderStatuses = [
+  "awaiting_confirmation",
+  "confirmed",
+  "preparing",
+  "shipped",
+  "delivered",
+  "cancelled",
+] as const;
+
+export type OrderStatus = (typeof orderStatuses)[number];
+
+export type ShopOrderItem = {
+  productId: string;
+  name: string;
+  category: ShopProduct["category"];
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+};
+
+export type ShopOrder = {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  address: string;
+  total: number;
+  status: OrderStatus;
+  items: ShopOrderItem[];
+  createdAt: Date;
+};
+
 export const demoProducts: ShopProduct[] = [
   {
     id: "demo-1",
@@ -77,10 +108,6 @@ type DatabaseProduct = {
   is_new: boolean;
 };
 
-// اختبار مؤقت: لما تكون true الموقع بيتجاهل الداتابيز ويعرض المنتجات التجريبية.
-// بعد الاختبار غيّرها لـ false.
-const SKIP_DB = true;
-
 let pool: Pool | undefined;
 
 export function getShopPool() {
@@ -106,31 +133,26 @@ export function getShopPool() {
 }
 
 export async function getProducts(): Promise<ShopProduct[]> {
-  if (SKIP_DB || !process.env.DATABASE_URL) return demoProducts;
+  if (!process.env.DATABASE_URL) return demoProducts;
 
-  try {
-    const result = await getShopPool().query<DatabaseProduct>(
-      `SELECT id, name, category, price::text, image_url, is_new
-       FROM shop_products
-       WHERE is_active = TRUE
-       ORDER BY created_at DESC`,
-    );
-    return result.rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      category: row.category,
-      price: Number(row.price),
-      imageUrl: row.image_url,
-      isNew: row.is_new,
-    }));
-  } catch (error) {
-    console.error("getProducts failed:", error);
-    return demoProducts; // الموقع يفضل شغال لحد ما نحل المشكلة
-  }
+  const result = await getShopPool().query<DatabaseProduct>(
+    `SELECT id, name, category, price::text, image_url, is_new
+     FROM shop_products
+     WHERE is_active = TRUE
+     ORDER BY created_at DESC`,
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    price: Number(row.price),
+    imageUrl: row.image_url,
+    isNew: row.is_new,
+  }));
 }
 
 export async function createProduct(product: Omit<ShopProduct, "id">) {
-  await getShopPool().query(
+  const result = await getShopPool().query(
     `INSERT INTO shop_products (id, name, category, price, image_url, is_new)
      VALUES ($1, $2, $3, $4, $5, $6)`,
     [
@@ -142,13 +164,15 @@ export async function createProduct(product: Omit<ShopProduct, "id">) {
       product.isNew,
     ],
   );
+  return result;
 }
 
 export async function deleteProduct(id: string) {
-  await getShopPool().query(
+  const result = await getShopPool().query(
     "UPDATE shop_products SET is_active = FALSE WHERE id = $1",
     [id],
   );
+  return result.rowCount ?? 0;
 }
 
 export async function getAdminDashboardProducts() {
@@ -166,4 +190,111 @@ export async function getAdminDashboardProducts() {
     imageUrl: row.image_url,
     isNew: row.is_new,
   }));
+}
+
+export async function createShopOrder(input: {
+  customerName: string;
+  customerPhone: string;
+  address: string;
+  items: Array<{ productId: string; quantity: number }>;
+}) {
+  const client = await getShopPool().connect();
+
+  try {
+    await client.query("BEGIN");
+    const productIds = input.items.map((item) => item.productId);
+    const result = await client.query<DatabaseProduct>(
+      `SELECT id, name, category, price::text, image_url, is_new
+       FROM shop_products
+       WHERE id = ANY($1::uuid[]) AND is_active = TRUE
+       FOR SHARE`,
+      [productIds],
+    );
+
+    if (result.rows.length !== productIds.length) {
+      throw new Error("SHOP_ORDER_PRODUCT_UNAVAILABLE");
+    }
+
+    const products = new Map(result.rows.map((product) => [product.id, product]));
+    const items: ShopOrderItem[] = input.items.map((item) => {
+      const product = products.get(item.productId);
+      if (!product) throw new Error("SHOP_ORDER_PRODUCT_UNAVAILABLE");
+
+      const unitPrice = Number(product.price);
+      return {
+        productId: product.id,
+        name: product.name,
+        category: product.category,
+        quantity: item.quantity,
+        unitPrice,
+        lineTotal: unitPrice * item.quantity,
+      };
+    });
+    const total = items.reduce((sum, item) => sum + item.lineTotal, 0);
+
+    const orderResult = await client.query<{ id: string }>(
+      `INSERT INTO shop_orders
+         (customer_name, customer_phone, address, total, status, items)
+       VALUES ($1, $2, $3, $4, 'awaiting_confirmation', $5::jsonb)
+       RETURNING id`,
+      [
+        input.customerName,
+        input.customerPhone,
+        input.address,
+        total,
+        JSON.stringify(items),
+      ],
+    );
+
+    await client.query("COMMIT");
+    return { id: orderResult.rows[0].id, total, items };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getDashboardOrders(): Promise<ShopOrder[]> {
+  const result = await getShopPool().query<{
+    id: string;
+    customer_name: string;
+    customer_phone: string;
+    address: string;
+    total: string;
+    status: OrderStatus;
+    items: ShopOrderItem[];
+    created_at: Date;
+  }>(
+    `SELECT id, customer_name, customer_phone, address, total::text,
+            status, items, created_at
+     FROM shop_orders
+     ORDER BY created_at DESC
+     LIMIT 100`,
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    address: row.address,
+    total: Number(row.total),
+    status: row.status,
+    items: row.items,
+    createdAt: row.created_at,
+  }));
+}
+
+export async function updateShopOrderStatus(
+  id: string,
+  status: OrderStatus,
+) {
+  const result = await getShopPool().query(
+    `UPDATE shop_orders
+     SET status = $2, updated_at = NOW()
+     WHERE id = $1`,
+    [id, status],
+  );
+  return result.rowCount ?? 0;
 }
