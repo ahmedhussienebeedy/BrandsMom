@@ -28,11 +28,22 @@ the latest 100 order statuses.
    ```sh
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f src/prisma/shop-schema.sql
    ```
+
+   Re-run this command after updating an existing database to add product cost
+   tracking and the manual expenses table. Existing orders retain their original
+   product and sale-price snapshots; costs from before this update are unknown
+   until they are recorded for the products.
 5. Start the app:
 
    ```sh
    npm run dev
    ```
+
+The admin accounting summary counts confirmed, preparing, shipped, and delivered
+orders as sales, and excludes awaiting-confirmation and cancelled orders. It
+calculates estimated profit as confirmed sales minus snapshotted product costs
+and manually recorded expenses. Costs and expenses not recorded in the system
+are not included, so the estimate can be incomplete.
 
 When `DATABASE_URL` is not set, the storefront uses its sample catalog; admin
 sign-in and product changes stay disabled until the database and owner settings

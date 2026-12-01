@@ -13,9 +13,12 @@ import {
   verifyAdminCredentials,
 } from "@/src/lib/admin-auth";
 import {
+  createShopExpense,
   createProduct,
+  deleteShopExpense,
   deleteProduct,
   orderStatuses,
+  updateProductCost,
   updateShopOrderStatus,
 } from "@/src/lib/shop-data";
 
@@ -25,11 +28,22 @@ const productSchema = z.object({
   name: z.string().trim().min(2).max(100),
   category: z.enum(["نساء", "أطفال", "فساتين"]),
   price: z.coerce.number().positive().max(1_000_000),
+  costPrice: z.coerce.number().nonnegative().max(1_000_000),
   imageUrl: z
     .url()
     .max(2048)
     .refine((value) => new URL(value).protocol === "https:"),
   isNew: z.boolean(),
+});
+
+const productCostSchema = z.object({
+  id: z.uuid(),
+  costPrice: z.coerce.number().nonnegative().max(1_000_000),
+});
+
+const expenseSchema = z.object({
+  description: z.string().trim().min(2).max(100),
+  amount: z.coerce.number().positive().max(10_000_000),
 });
 
 async function validateSameOrigin() {
@@ -122,6 +136,7 @@ export async function createProductAction(formData: FormData) {
     name: formData.get("name"),
     category: formData.get("category"),
     price: formData.get("price"),
+    costPrice: formData.get("costPrice"),
     imageUrl: formData.get("imageUrl"),
     isNew: formData.get("isNew") === "on",
   });
@@ -135,6 +150,23 @@ export async function createProductAction(formData: FormData) {
   redirect("/admin?added=1");
 }
 
+export async function updateProductCostAction(formData: FormData) {
+  if (!(await validateSameOrigin())) {
+    throw new Error("Invalid request origin.");
+  }
+  if (!(await getAdminSession())) redirect("/admin");
+
+  const parsed = productCostSchema.parse({
+    id: formData.get("id"),
+    costPrice: formData.get("costPrice"),
+  });
+  const updatedCount = await updateProductCost(parsed.id, parsed.costPrice);
+  if (updatedCount === 0) {
+    throw new Error("Product not found.");
+  }
+  revalidatePath("/admin");
+}
+
 export async function deleteProductAction(formData: FormData) {
   if (!(await validateSameOrigin())) {
     throw new Error("Invalid request origin.");
@@ -144,6 +176,34 @@ export async function deleteProductAction(formData: FormData) {
   const id = z.uuid().parse(formData.get("id"));
   await deleteProduct(id);
   revalidatePath("/");
+  revalidatePath("/admin");
+}
+
+export async function createExpenseAction(formData: FormData) {
+  if (!(await validateSameOrigin())) {
+    throw new Error("Invalid request origin.");
+  }
+  if (!(await getAdminSession())) redirect("/admin");
+
+  const parsed = expenseSchema.parse({
+    description: formData.get("description"),
+    amount: formData.get("amount"),
+  });
+  await createShopExpense(parsed);
+  revalidatePath("/admin");
+}
+
+export async function deleteExpenseAction(formData: FormData) {
+  if (!(await validateSameOrigin())) {
+    throw new Error("Invalid request origin.");
+  }
+  if (!(await getAdminSession())) redirect("/admin");
+
+  const id = z.uuid().parse(formData.get("id"));
+  const deletedCount = await deleteShopExpense(id);
+  if (deletedCount === 0) {
+    throw new Error("Expense not found.");
+  }
   revalidatePath("/admin");
 }
 

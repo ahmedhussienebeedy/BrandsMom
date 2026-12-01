@@ -2,9 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
+  createExpenseAction,
   createProductAction,
+  deleteExpenseAction,
   deleteProductAction,
   logoutAction,
+  updateProductCostAction,
   updateOrderStatusAction,
 } from "./actions";
 import LoginForm from "./login-form";
@@ -15,12 +18,14 @@ import {
   isAdminConfigured,
 } from "@/src/lib/admin-auth";
 import {
+  getDashboardAccounting,
   getDashboardOrders,
   getAdminDashboardProducts,
   orderStatuses,
+  type AdminShopProduct,
+  type DashboardAccounting,
   type OrderStatus,
   type ShopOrder,
-  type ShopProduct,
 } from "@/src/lib/shop-data";
 
 type AdminPageProps = {
@@ -54,7 +59,7 @@ function SetupNotice({ missingSettings }: { missingSettings: string[] }) {
   );
 }
 
-function ProductRow({ product }: { product: ShopProduct }) {
+function ProductRow({ product }: { product: AdminShopProduct }) {
   return (
     <div className="admin-product-row">
       <div className="admin-product-image">
@@ -63,8 +68,29 @@ function ProductRow({ product }: { product: ShopProduct }) {
       <div className="admin-product-name">
         <strong>{product.name}</strong>
         <span>{product.category}{product.isNew ? " · جديد" : ""}</span>
+        <span>
+          سعر البيع: {price(product.price)}
+          {product.costPrice !== null
+            ? ` · التكلفة: ${price(product.costPrice)}`
+            : " · التكلفة غير مسجلة"}
+        </span>
       </div>
-      <strong className="admin-product-price">{price(product.price)}</strong>
+      <form action={updateProductCostAction} className="product-cost-form">
+        <input name="id" type="hidden" value={product.id} />
+        <label>
+          <span className="sr-only">تكلفة شراء {product.name}</span>
+          <input
+            defaultValue={product.costPrice ?? ""}
+            min="0"
+            name="costPrice"
+            placeholder="التكلفة"
+            required
+            step="0.01"
+            type="number"
+          />
+        </label>
+        <button type="submit">حفظ التكلفة</button>
+      </form>
       <form action={deleteProductAction}>
         <input name="id" type="hidden" value={product.id} />
         <button aria-label={`حذف ${product.name}`} className="delete-product" type="submit">
@@ -72,6 +98,100 @@ function ProductRow({ product }: { product: ShopProduct }) {
         </button>
       </form>
     </div>
+  );
+}
+
+function AccountingSummary({ accounting }: { accounting: DashboardAccounting }) {
+  const cards = [
+    { label: "مبيعات مؤكدة", value: price(accounting.revenue) },
+    { label: "طلبات مؤكدة", value: accounting.confirmedOrders.toLocaleString("ar-EG") },
+    { label: "طلبات بانتظار التأكيد", value: accounting.pendingOrders.toLocaleString("ar-EG") },
+    { label: "تكلفة المنتجات", value: price(accounting.productCost) },
+    { label: "المصروفات المسجلة", value: price(accounting.expenseTotal) },
+    { label: "الربح التقديري", value: price(accounting.profit), highlight: true },
+    { label: "متوسط الطلب المؤكد", value: price(accounting.averageOrder) },
+    { label: "القطع المباعة", value: accounting.unitsSold.toLocaleString("ar-EG") },
+  ];
+
+  return (
+    <section aria-label="ملخص الحسابات" className="accounting-section">
+      <div className="accounting-heading">
+        <div>
+          <span className="eyebrow">حسابات المتجر</span>
+          <h2>ملخص المبيعات والربح</h2>
+        </div>
+        <span>من بداية استخدام النظام</span>
+      </div>
+      <div className="accounting-grid">
+        {cards.map((card) => (
+          <article
+            className={`accounting-card${card.highlight ? " accounting-profit" : ""}`}
+            key={card.label}
+          >
+            <span>{card.label}</span>
+            <strong>{card.value}</strong>
+          </article>
+        ))}
+      </div>
+      {accounting.uncostedQuantity > 0 && (
+        <p className="accounting-warning" role="status">
+          الربح تقديري وغير مكتمل: سجّلي تكلفة المنتجات القديمة، وهناك{" "}
+          {accounting.uncostedQuantity.toLocaleString("ar-EG")} قطعة مباعة بدون تكلفة مسجلة.
+        </p>
+      )}
+      <p className="accounting-note">
+        الحساب يستبعد الطلبات الملغاة والطلبات التي لم يتم تأكيدها، ويخصم تكلفة الشراء
+        المسجلة والمصروفات المضافة يدويًا. لا يشمل مصروفات غير مسجلة.
+      </p>
+    </section>
+  );
+}
+
+function ExpensesPanel({ accounting }: { accounting: DashboardAccounting }) {
+  return (
+    <section className="admin-panel expenses-panel">
+      <div className="inventory-heading">
+        <div>
+          <span className="eyebrow">مصروفات المتجر</span>
+          <h2>المصروفات <span>({price(accounting.expenseTotal)})</span></h2>
+        </div>
+      </div>
+      <form action={createExpenseAction} className="expense-form">
+        <label>
+          وصف المصروف
+          <input maxLength={100} name="description" placeholder="مثال: شحن أو تغليف" required />
+        </label>
+        <label>
+          المبلغ بالجنيه
+          <input min="0.01" name="amount" placeholder="250" required step="0.01" type="number" />
+        </label>
+        <button className="admin-submit" type="submit">إضافة المصروف</button>
+      </form>
+      {accounting.expenses.length > 0 ? (
+        <ul className="expense-list">
+          {accounting.expenses.map((expense) => (
+            <li key={expense.id}>
+              <div>
+                <strong>{expense.description}</strong>
+                <time dateTime={expense.createdAt.toISOString()}>
+                  {new Intl.DateTimeFormat("ar-EG", {
+                    dateStyle: "medium",
+                    timeZone: "Africa/Cairo",
+                  }).format(expense.createdAt)}
+                </time>
+              </div>
+              <strong>{price(expense.amount)}</strong>
+              <form action={deleteExpenseAction}>
+                <input name="id" type="hidden" value={expense.id} />
+                <button aria-label={`حذف مصروف ${expense.description}`} type="submit">حذف</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="admin-empty">مافيش مصروفات مسجلة لسه.</div>
+      )}
+    </section>
   );
 }
 
@@ -110,7 +230,7 @@ function OrderCard({ order }: { order: ShopOrder }) {
           rel="noreferrer"
           target="_blank"
         >
-          {order.customerPhone}
+          {order.customerPhone} · مراسلة واتساب ↗
         </a>
         <span>{order.address}</span>
       </div>
@@ -166,9 +286,10 @@ async function AdminContent({ searchParams }: AdminPageProps) {
     return <LoginForm />;
   }
 
-  const [products, orders, params] = await Promise.all([
+  const [products, orders, accounting, params] = await Promise.all([
     getAdminDashboardProducts(),
     getDashboardOrders(),
+    getDashboardAccounting(),
     searchParams,
   ]);
   return (
@@ -188,6 +309,8 @@ async function AdminContent({ searchParams }: AdminPageProps) {
         {params.added === "1" && (
           <p className="success-message" role="status">اتضاف المنتج بنجاح ♡</p>
         )}
+
+        <AccountingSummary accounting={accounting} />
 
         <div className="dashboard-columns">
           <section className="admin-panel">
@@ -215,6 +338,10 @@ async function AdminContent({ searchParams }: AdminPageProps) {
                   <input min="1" name="price" placeholder="850" required step="1" type="number" />
                 </label>
               </div>
+              <label>
+                تكلفة الشراء بالجنيه
+                <input min="0" name="costPrice" placeholder="500" required step="0.01" type="number" />
+              </label>
               <label>
                 رابط صورة المنتج
                 <input
@@ -250,6 +377,7 @@ async function AdminContent({ searchParams }: AdminPageProps) {
             )}
           </section>
         </div>
+        <ExpensesPanel accounting={accounting} />
         <section className="admin-panel orders-panel">
           <div className="inventory-heading">
             <div>
@@ -269,7 +397,7 @@ async function AdminContent({ searchParams }: AdminPageProps) {
           )}
         </section>
         <p className="dashboard-security-note">
-          دخول الإدارة محمي بجلسة آمنة. الطلبات بتتحفظ هنا قبل فتح واتساب.
+          الطلبات بتتحفظ هنا قبل فتح واتساب. الحسابات تقديرية حسب التكاليف والمصروفات اللي بتسجليها.
         </p>
       </section>
   );

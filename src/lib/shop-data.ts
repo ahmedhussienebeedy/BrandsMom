@@ -11,6 +11,10 @@ export type ShopProduct = {
   isNew: boolean;
 };
 
+export type AdminShopProduct = ShopProduct & {
+  costPrice: number | null;
+};
+
 export const orderStatuses = [
   "awaiting_confirmation",
   "confirmed",
@@ -28,6 +32,7 @@ export type ShopOrderItem = {
   category: ShopProduct["category"];
   quantity: number;
   unitPrice: number;
+  unitCost: number | null;
   lineTotal: number;
 };
 
@@ -40,6 +45,26 @@ export type ShopOrder = {
   status: OrderStatus;
   items: ShopOrderItem[];
   createdAt: Date;
+};
+
+export type ShopExpense = {
+  id: string;
+  description: string;
+  amount: number;
+  createdAt: Date;
+};
+
+export type DashboardAccounting = {
+  confirmedOrders: number;
+  pendingOrders: number;
+  revenue: number;
+  productCost: number;
+  uncostedQuantity: number;
+  expenseTotal: number;
+  profit: number;
+  averageOrder: number;
+  unitsSold: number;
+  expenses: ShopExpense[];
 };
 
 export const demoProducts: ShopProduct[] = [
@@ -104,6 +129,7 @@ type DatabaseProduct = {
   name: string;
   category: ShopProduct["category"];
   price: string;
+  cost_price: string | null;
   image_url: string;
   is_new: boolean;
 };
@@ -151,15 +177,17 @@ export async function getProducts(): Promise<ShopProduct[]> {
   }));
 }
 
-export async function createProduct(product: Omit<ShopProduct, "id">) {
+export async function createProduct(product: Omit<AdminShopProduct, "id">) {
   const result = await getShopPool().query(
-    `INSERT INTO shop_products (id, name, category, price, image_url, is_new)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
+    `INSERT INTO shop_products
+       (id, name, category, price, cost_price, image_url, is_new)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     [
       randomUUID(),
       product.name,
       product.category,
       product.price,
+      product.costPrice,
       product.imageUrl,
       product.isNew,
     ],
@@ -175,9 +203,9 @@ export async function deleteProduct(id: string) {
   return result.rowCount ?? 0;
 }
 
-export async function getAdminDashboardProducts() {
+export async function getAdminDashboardProducts(): Promise<AdminShopProduct[]> {
   const result = await getShopPool().query<DatabaseProduct>(
-    `SELECT id, name, category, price::text, image_url, is_new
+    `SELECT id, name, category, price::text, cost_price::text, image_url, is_new
      FROM shop_products
      WHERE is_active = TRUE
      ORDER BY created_at DESC`,
@@ -187,9 +215,20 @@ export async function getAdminDashboardProducts() {
     name: row.name,
     category: row.category,
     price: Number(row.price),
+    costPrice: row.cost_price === null ? null : Number(row.cost_price),
     imageUrl: row.image_url,
     isNew: row.is_new,
   }));
+}
+
+export async function updateProductCost(id: string, costPrice: number) {
+  const result = await getShopPool().query(
+    `UPDATE shop_products
+     SET cost_price = $2
+     WHERE id = $1 AND is_active = TRUE`,
+    [id, costPrice],
+  );
+  return result.rowCount ?? 0;
 }
 
 export async function createShopOrder(input: {
@@ -204,7 +243,7 @@ export async function createShopOrder(input: {
     await client.query("BEGIN");
     const productIds = input.items.map((item) => item.productId);
     const result = await client.query<DatabaseProduct>(
-      `SELECT id, name, category, price::text, image_url, is_new
+      `SELECT id, name, category, price::text, cost_price::text, image_url, is_new
        FROM shop_products
        WHERE id = ANY($1::uuid[]) AND is_active = TRUE
        FOR SHARE`,
@@ -227,6 +266,8 @@ export async function createShopOrder(input: {
         category: product.category,
         quantity: item.quantity,
         unitPrice,
+        unitCost:
+          product.cost_price === null ? null : Number(product.cost_price),
         lineTotal: unitPrice * item.quantity,
       };
     });
@@ -281,9 +322,114 @@ export async function getDashboardOrders(): Promise<ShopOrder[]> {
     address: row.address,
     total: Number(row.total),
     status: row.status,
-    items: row.items,
+    items: row.items.map((item) => ({
+      ...item,
+      unitCost: typeof item.unitCost === "number" ? item.unitCost : null,
+    })),
     createdAt: row.created_at,
   }));
+}
+
+export async function getDashboardAccounting(): Promise<DashboardAccounting> {
+  const pool = getShopPool();
+  const [summaryResult, expenseTotalResult, expensesResult] = await Promise.all([
+    pool.query<{
+      confirmed_orders: string;
+      pending_orders: string;
+      revenue: string;
+      product_cost: string;
+      uncosted_quantity: string;
+      units_sold: string;
+    }>(
+      `WITH completed AS (
+         SELECT *
+         FROM shop_orders
+         WHERE status IN ('confirmed', 'preparing', 'shipped', 'delivered')
+       )
+       SELECT
+         (SELECT COUNT(*) FROM completed)::text AS confirmed_orders,
+         (SELECT COUNT(*) FROM shop_orders
+          WHERE status = 'awaiting_confirmation')::text AS pending_orders,
+         COALESCE((SELECT SUM(total) FROM completed), 0)::text AS revenue,
+         COALESCE((
+           SELECT SUM(
+             CASE WHEN jsonb_typeof(item -> 'unitCost') = 'number'
+               THEN (item ->> 'unitCost')::numeric * (item ->> 'quantity')::numeric
+               ELSE 0
+             END
+           )
+           FROM completed order_row,
+             LATERAL jsonb_array_elements(order_row.items) AS item
+         ), 0)::text AS product_cost,
+         COALESCE((
+           SELECT SUM((item ->> 'quantity')::integer)
+           FROM completed order_row,
+             LATERAL jsonb_array_elements(order_row.items) AS item
+           WHERE jsonb_typeof(item -> 'unitCost') IS DISTINCT FROM 'number'
+         ), 0)::text AS uncosted_quantity,
+         COALESCE((
+           SELECT SUM((item ->> 'quantity')::integer)
+           FROM completed order_row,
+             LATERAL jsonb_array_elements(order_row.items) AS item
+         ), 0)::text AS units_sold`,
+    ),
+    pool.query<{ total: string }>(
+      "SELECT COALESCE(SUM(amount), 0)::text AS total FROM shop_expenses",
+    ),
+    pool.query<{
+      id: string;
+      description: string;
+      amount: string;
+      created_at: Date;
+    }>(
+      `SELECT id, description, amount::text, created_at
+       FROM shop_expenses
+       ORDER BY created_at DESC
+       LIMIT 50`,
+    ),
+  ]);
+  const row = summaryResult.rows[0];
+  const revenue = Number(row.revenue);
+  const productCost = Number(row.product_cost);
+  const expenseTotal = Number(expenseTotalResult.rows[0].total);
+  const confirmedOrders = Number(row.confirmed_orders);
+
+  return {
+    confirmedOrders,
+    pendingOrders: Number(row.pending_orders),
+    revenue,
+    productCost,
+    uncostedQuantity: Number(row.uncosted_quantity),
+    expenseTotal,
+    profit: revenue - productCost - expenseTotal,
+    averageOrder: confirmedOrders ? revenue / confirmedOrders : 0,
+    unitsSold: Number(row.units_sold),
+    expenses: expensesResult.rows.map((expense) => ({
+      id: expense.id,
+      description: expense.description,
+      amount: Number(expense.amount),
+      createdAt: expense.created_at,
+    })),
+  };
+}
+
+export async function createShopExpense(input: {
+  description: string;
+  amount: number;
+}) {
+  await getShopPool().query(
+    `INSERT INTO shop_expenses (description, amount)
+     VALUES ($1, $2)`,
+    [input.description, input.amount],
+  );
+}
+
+export async function deleteShopExpense(id: string) {
+  const result = await getShopPool().query(
+    "DELETE FROM shop_expenses WHERE id = $1",
+    [id],
+  );
+  return result.rowCount ?? 0;
 }
 
 export async function updateShopOrderStatus(

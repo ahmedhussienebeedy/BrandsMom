@@ -3,11 +3,15 @@ CREATE TABLE IF NOT EXISTS shop_products (
   name VARCHAR(100) NOT NULL,
   category VARCHAR(20) NOT NULL CHECK (category IN ('نساء', 'أطفال', 'فساتين')),
   price NUMERIC(10, 2) NOT NULL CHECK (price > 0),
+  cost_price NUMERIC(10, 2) CHECK (cost_price >= 0),
   image_url TEXT NOT NULL CHECK (image_url ~ '^https://'),
   is_new BOOLEAN NOT NULL DEFAULT FALSE,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE shop_products
+  ADD COLUMN IF NOT EXISTS cost_price NUMERIC(10, 2) CHECK (cost_price >= 0);
 
 CREATE INDEX IF NOT EXISTS shop_products_active_created_idx
   ON shop_products (is_active, created_at DESC);
@@ -44,3 +48,13 @@ CREATE INDEX IF NOT EXISTS shop_orders_created_at_idx
 
 CREATE INDEX IF NOT EXISTS shop_orders_status_created_idx
   ON shop_orders (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS shop_expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  description VARCHAR(100) NOT NULL,
+  amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS shop_expenses_created_at_idx
+  ON shop_expenses (created_at DESC);

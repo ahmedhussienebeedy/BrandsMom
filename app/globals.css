@@ -1134,6 +1134,83 @@ h2 em {
   font-size: 12px;
 }
 
+.accounting-section {
+  margin-bottom: 22px;
+  padding: 24px;
+  border: 1px solid #ece5dc;
+  background: rgba(255, 253, 250, 0.88);
+}
+
+.accounting-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.accounting-heading h2 {
+  margin: 7px 0 0;
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.accounting-heading > span {
+  color: #9b9086;
+  font-size: 10px;
+}
+
+.accounting-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.accounting-card {
+  display: grid;
+  min-height: 86px;
+  align-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #f0e8e2;
+  background: #fffdfa;
+}
+
+.accounting-card span {
+  color: #877c72;
+  font-size: 11px;
+}
+
+.accounting-card strong {
+  color: #51463e;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.accounting-profit {
+  border-color: #e7c7d7;
+  background: #fff8fb;
+}
+
+.accounting-profit strong {
+  color: #9e0757;
+}
+
+.accounting-warning,
+.accounting-note {
+  margin: 13px 0 0;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.accounting-warning {
+  color: #9a5d19;
+}
+
+.accounting-note {
+  color: #92877d;
+}
+
 .dashboard-columns {
   display: grid;
   grid-template-columns: minmax(270px, 0.8fr) minmax(0, 1.2fr);
@@ -1268,6 +1345,34 @@ h2 em {
   white-space: nowrap;
 }
 
+.product-cost-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.product-cost-form input {
+  width: 88px;
+  min-height: 32px;
+  padding-inline: 7px;
+  border: 1px solid #e6ded6;
+  background: #fffefa;
+  color: #645a52;
+  font-size: 10px;
+}
+
+.product-cost-form button,
+.expense-list button {
+  min-height: 32px;
+  padding-inline: 8px;
+  border: 1px solid #e4c4d4;
+  background: #fff8fb;
+  color: #9e0757;
+  cursor: pointer;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
 .delete-product {
   padding: 7px 8px;
   border: 1px solid #f1d9e5;
@@ -1282,6 +1387,60 @@ h2 em {
   color: #92877d;
   font-size: 12px;
   text-align: center;
+}
+
+.expenses-panel {
+  margin-top: 22px;
+}
+
+.expense-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 0.5fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.expense-form input {
+  min-height: 40px;
+}
+
+.expense-form .admin-submit {
+  min-height: 40px;
+  padding-inline: 16px;
+}
+
+.expense-list {
+  display: grid;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.expense-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #f0ebe4;
+  color: #60544b;
+  font-size: 11px;
+}
+
+.expense-list li > div {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+}
+
+.expense-list time {
+  color: #9b9086;
+  font-size: 10px;
+}
+
+.expense-list form {
+  display: flex;
 }
 
 .dashboard-security-note {
@@ -1871,6 +2030,23 @@ h2 em {
     gap: 14px;
   }
 
+  .accounting-section {
+    padding: 19px 16px;
+  }
+
+  .accounting-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .accounting-card {
+    min-height: 78px;
+    padding: 11px;
+  }
+
+  .accounting-card strong {
+    font-size: 15px;
+  }
+
   .orders-panel {
     margin-top: 14px;
   }
@@ -1889,6 +2065,8 @@ h2 em {
 
   .admin-product-row {
     gap: 8px;
+    flex-wrap: wrap;
+    padding-block: 10px;
   }
 
   .admin-product-image {
@@ -1902,6 +2080,22 @@ h2 em {
 
   .admin-product-price {
     font-size: 10px;
+  }
+
+  .product-cost-form {
+    margin-inline-start: auto;
+  }
+
+  .product-cost-form input {
+    width: 75px;
+  }
+
+  .expense-form {
+    grid-template-columns: 1fr;
+  }
+
+  .expense-list li {
+    gap: 8px;
   }
 }
 
