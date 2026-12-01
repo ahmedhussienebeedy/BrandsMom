@@ -11,6 +11,7 @@ import {
   updateOrderStatusAction,
 } from "./actions";
 import LoginForm from "./login-form";
+import ProductImageUpload from "./product-image-upload";
 import BrandLogo from "@/src/components/brand-logo";
 import {
   getAdminSession,
@@ -342,17 +343,7 @@ async function AdminContent({ searchParams }: AdminPageProps) {
                 تكلفة الشراء بالجنيه
                 <input min="0" name="costPrice" placeholder="500" required step="0.01" type="number" />
               </label>
-              <label>
-                رابط صورة المنتج
-                <input
-                  autoComplete="url"
-                  maxLength={2048}
-                  name="imageUrl"
-                  placeholder="https://..."
-                  required
-                  type="url"
-                />
-              </label>
+              <ProductImageUpload />
               <label className="checkbox-label">
                 <input name="isNew" type="checkbox" />
                 علّمي المنتج كـ &quot;وصل حديثاً&quot;

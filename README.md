@@ -10,7 +10,10 @@ the latest 100 order statuses.
 
 1. Use Node.js supported by the installed Next.js version and PostgreSQL 15+.
 2. Copy `.env.example` to `.env.local`, then set `DATABASE_URL`, `ADMIN_EMAIL`,
-   `ADMIN_PASSWORD_HASH`, and a random `AUTH_SECRET`. Configure the same
+   `ADMIN_PASSWORD_HASH`, and a random `AUTH_SECRET`. Create/connect a Vercel
+   Blob store from the project's Storage settings and make sure
+   `BLOB_READ_WRITE_TOKEN` is available in local and deployed environments.
+   Configure the same
    variables in Vercel Project Settings → Environment Variables, then redeploy.
    The WhatsApp number is public and can be changed through
    `NEXT_PUBLIC_WHATSAPP_NUMBER`.
@@ -47,7 +50,8 @@ are not included, so the estimate can be incomplete.
 
 When `DATABASE_URL` is not set, the storefront uses its sample catalog; admin
 sign-in and product changes stay disabled until the database and owner settings
-are configured. Product image URLs must use HTTPS. The checkout builds a
+are configured. Product images can be uploaded from the admin page to Vercel Blob (JPG, PNG,
+WebP, or AVIF, up to 5 MB), or entered as HTTPS URLs. The checkout builds a
 pre-filled order, saves a snapshot of the products and prices to PostgreSQL, and
 opens WhatsApp; customers send it from WhatsApp to confirm. Orders start as
 `awaiting_confirmation` because opening WhatsApp does not prove that the customer
